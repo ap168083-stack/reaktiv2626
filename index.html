@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reaktiv · Рекламная аналитика WB</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#09090b;--bg2:#111115;--bg3:#18181d;--bg4:#1e1e25;--bg5:#25252e;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);--border3:rgba(255,255,255,0.18);
+  --text:#f4f3f8;--text2:#9895a8;--text3:#5a5768;--text4:#3d3b4a;
+  --accent:#7c6af5;--accent2:rgba(124,106,245,0.15);
+  --green:#3ecf8e;--green2:rgba(62,207,142,0.12);--green3:rgba(62,207,142,0.06);
+  --red:#f16b6b;--red2:rgba(241,107,107,0.12);--red3:rgba(241,107,107,0.06);
+  --amber:#f5a623;--amber2:rgba(245,166,35,0.12);--amber3:rgba(245,166,35,0.06);
+  --blue:#4da6ff;--blue2:rgba(77,166,255,0.12);
+  --purple:#b47aff;
+  --font:'Inter',sans-serif;--mono:'JetBrains Mono',monospace;
+  --r:10px;--r2:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.6;min-height:100vh}
+
+/* ── Header ── */
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(9,9,11,0.94);backdrop-filter:blur(16px);z-index:300}
+.logo{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;letter-spacing:-.02em}
+.logo-mark{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#b47aff);display:flex;align-items:center;justify-content:center;font-size:13px}
+.hright{display:flex;align-items:center;gap:10px}
+.htag{font-size:10px;font-family:var(--mono);padding:3px 9px;border-radius:5px;background:rgba(124,106,245,.12);color:var(--accent);border:1px solid rgba(124,106,245,.22);letter-spacing:.04em}
+.hdate{font-size:11px;color:var(--text3);font-family:var(--mono)}
+
+/* ── Tabs ── */
+.tabs-nav{display:flex;gap:2px;padding:16px 28px 0;border-bottom:1px solid var(--border)}
+.tnav{padding:8px 16px;font-size:13px;background:transparent;border:none;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;font-family:var(--font);border-radius:6px 6px 0 0}
+.tnav:hover{color:var(--text2);background:var(--bg3)}
+.tnav.on{color:var(--text);border-bottom-color:var(--accent);background:transparent}
+.tab{display:none}.tab.on{display:block}
+
+/* ── Upload ── */
+.upload-wrap{padding:56px 28px 40px;max-width:760px;margin:0 auto;text-align:center}
+.upload-wrap h1{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.2;margin-bottom:10px;background:linear-gradient(135deg,#fff 50%,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.upload-wrap p{color:var(--text2);font-size:14px;margin-bottom:28px}
+.uzone{border:1.5px dashed var(--border2);border-radius:var(--r2);padding:40px 28px;cursor:pointer;transition:all .2s;background:var(--bg2);position:relative;max-width:560px;margin:0 auto}
+.uzone:hover,.uzone.drag{border-color:var(--accent);background:rgba(124,106,245,.05)}
+.uzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.uzone-icon{width:44px;height:44px;border-radius:12px;background:var(--accent2);border:1px solid rgba(124,106,245,.25);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:20px}
+.uzone-title{font-size:15px;font-weight:600;margin-bottom:5px}
+.uzone-sub{color:var(--text3);font-size:12px;font-family:var(--mono)}
+
+/* ── Loader ── */
+#loader{display:none;padding:60px 28px;text-align:center}
+.spin{width:32px;height:32px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:rot .7s linear infinite;margin:0 auto 14px}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* ── Dashboard ── */
+#dash{display:none;padding:0 20px 60px;max-width:1160px;margin:0 auto}
+.dash-top{display:flex;align-items:center;justify-content:space-between;padding:22px 4px 18px;flex-wrap:wrap;gap:10px}
+.dash-title{font-size:18px;font-weight:700;letter-spacing:-.02em}
+.dash-sub{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px}
+.btn{font-size:12px;padding:6px 14px;border-radius:var(--r);border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--font);transition:all .15s}
+.btn:hover{background:var(--bg3);color:var(--text)}
+
+/* ── KPI Strip ── */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:20px}
+.kpi{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:15px 16px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kc,var(--border))}
+.kpi.g{--kc:var(--green)}.kpi.a{--kc:var(--accent)}.kpi.w{--kc:var(--amber)}.kpi.r{--kc:var(--red)}
+.kpi-l{font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+.kpi-v{font-size:22px;font-weight:700;letter-spacing:-.03em;font-family:var(--mono)}
+.kpi-v.green{color:var(--green)}.kpi-v.amber{color:var(--amber)}.kpi-v.red{color:var(--red)}.kpi-v.accent{color:var(--accent)}
+.kpi-s{font-size:11px;color:var(--text3);margin-top:3px}
+.kpi-target{font-size:10px;font-family:var(--mono);margin-top:5px;padding:2px 7px;border-radius:4px;display:inline-block}
+.kpi-target.ok{background:var(--green2);color:var(--green)}.kpi-target.bad{background:var(--red2);color:var(--red)}.kpi-target.warn{background:var(--amber2);color:var(--amber)}
+
+/* ── Alert banner ── */
+.alerts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.alert{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:var(--r);font-size:12.5px;font-weight:500;flex:1;min-width:220px}
+.alert.danger{background:var(--red3);border:1px solid rgba(241,107,107,.2);color:var(--red)}
+.alert.warn{background:var(--amber3);border:1px solid rgba(245,166,35,.2);color:var(--amber)}
+.alert.good{background:var(--green3);border:1px solid rgba(62,207,142,.15);color:var(--green)}
+.alert .ai{font-size:14px}
+
+/* ── Charts grid ── */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:720px){.charts-grid{grid-template-columns:1fr}}
+.chart-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:18px}
+.chart-card.wide{grid-column:1/-1}
+.cc-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px}
+.cc-title{font-size:13px;font-weight:600;letter-spacing:-.01em}
+.cc-sub{font-size:11px;color:var(--text3);margin-top:2px;line-height:1.4}
+.cc-legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.cleg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.cleg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.chart-wrap{position:relative;width:100%}
+
+/* ── Sections ── */
+.section{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:18px;margin-bottom:14px}
+.sec-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.sec-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.sec-title{font-size:11px;font-family:var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--text3)}
+.sec-count{font-size:10px;font-family:var(--mono);padding:1px 7px;border-radius:4px;background:var(--bg4);color:var(--text3);border:1px solid var(--border)}
+
+/* ── Rec cards ── */
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px}
+.rec{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:15px 16px}
+.rec.stop{border-left:3px solid var(--red)}
+.rec.scale{border-left:3px solid var(--green)}
+.rec.fix{border-left:3px solid var(--amber)}
+.rec.info{border-left:3px solid var(--accent)}
+.rec-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.rec-ico{font-size:17px}
+.rec-ttl{font-size:13px;font-weight:600}
+.rec-stop .rec-ttl{color:var(--red)}.rec.scale .rec-ttl{color:var(--green)}.rec.fix .rec-ttl{color:var(--amber)}.rec.info .rec-ttl{color:var(--accent)}
+.rec-body{font-size:12.5px;color:var(--text2);line-height:1.65}
+.rec-body strong{color:var(--text);font-weight:600}
+.rec-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.rtag{font-size:10.5px;padding:3px 9px;border-radius:5px;background:var(--bg4);color:var(--text2);border:1px solid var(--border2)}
+
+/* ── Hypothesis cards ── */
+.hyp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:14px}
+.hyp{background:var(--bg4);border:1px solid var(--border);border-radius:var(--r);padding:14px 15px}
+.hyp-top{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.hyp-ico{font-size:16px}
+.hyp-ttl{font-size:12px;font-weight:600;color:var(--text)}
+.hyp-body{font-size:12px;color:var(--text2);line-height:1.6}
+.hyp-body strong{color:var(--text);font-weight:500}
+.hyp-where{font-size:11px;color:var(--text3);margin-top:7px;padding-top:7px;border-top:1px solid var(--border)}
+.hyp-where span{color:var(--accent);font-weight:500}
+
+/* ── Table ── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:7px 10px;font-size:10px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text3);border-bottom:1px solid var(--border);font-weight:400;white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:var(--text2)}
+th .sort{opacity:.4;font-size:9px}
+th.sorted{color:var(--accent)}.th.sorted .sort{opacity:1}
+td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text2);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr.crow{cursor:pointer;transition:background .1s}
+tr.crow:hover{background:rgba(124,106,245,.05)}
+td.nm{color:var(--text);font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+td.mo{font-family:var(--mono)}
+.pill{display:inline-block;font-size:10px;font-family:var(--mono);padding:2px 8px;border-radius:4px;font-weight:500;letter-spacing:.02em}
+.pg{background:var(--green2);color:var(--green)}
+.pa{background:var(--amber2);color:var(--amber)}
+.pr{background:var(--red2);color:var(--red)}
+.pb{background:var(--blue2);color:var(--blue)}
+
+/* ── Progress bar ── */
+.pbar{height:4px;border-radius:2px;background:var(--bg5);overflow:hidden;margin-top:4px}
+.pbar-fill{height:100%;border-radius:2px;transition:width .5s}
+
+/* ── Tab2 camp list ── */
+#tab2{padding:20px 20px 60px;max-width:1160px;margin:0 auto}
+.t2-header{padding:18px 0 20px}
+.t2-header h2{font-size:18px;font-weight:700;letter-spacing:-.02em}
+.t2-header p{font-size:13px;color:var(--text2);margin-top:4px}
+.t2-nodata{text-align:center;padding:48px 28px;color:var(--text3)}
+.t2-nodata p{margin-top:8px;font-size:13px}
+.clist{display:grid;gap:8px}
+.cli{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;cursor:pointer;transition:all .15s;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+.cli:hover{border-color:rgba(124,106,245,.3);background:rgba(124,106,245,.04)}
+.cli-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px}
+.cli-meta{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.cli-right{display:flex;gap:8px;align-items:center}
+.cli-arr{color:var(--text3);font-size:18px}
+
+/* ── Campaign detail ── */
+#camp-pg{display:none;padding:20px 20px 60px;max-width:1160px;margin:0 auto}
+.back{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);cursor:pointer;padding:5px 0;margin-bottom:16px;background:transparent;border:none;font-family:var(--font);transition:color .15s}
+.back:hover{color:var(--text2)}
+.camp-hdr{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:14px}
+.camp-name{font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px}
+.camp-tags{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+.ctag{font-size:11px;padding:3px 10px;border-radius:5px;background:var(--bg4);color:var(--text2);border:1px solid var(--border)}
+.camp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px}
+.ck{background:var(--bg4);border-radius:var(--r);padding:12px 14px;border:1px solid var(--border)}
+.ck-l{font-size:9px;color:var(--text3);font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:5px}
+.ck-v{font-size:19px;font-weight:700;font-family:var(--mono);letter-spacing:-.02em}
+
+/* Funnel visual */
+.funnel-vis{display:flex;gap:0;align-items:stretch;margin:16px 0}
+.fstep{flex:1;display:flex;flex-direction:column;align-items:center;position:relative}
+.fstep:not(:last-child)::after{content:'›';position:absolute;right:-8px;top:50%;transform:translateY(-50%);font-size:18px;color:var(--text3);z-index:1}
+.fbar-wrap{width:100%;padding:0 6px}
+.fbar{border-radius:6px 6px 0 0;transition:height .5s;min-height:4px}
+.fval{font-size:13px;font-weight:700;font-family:var(--mono);text-align:center;margin-top:6px}
+.flabel{font-size:10px;color:var(--text3);text-align:center;margin-top:2px}
+.fconv{font-size:10px;font-family:var(--mono);text-align:center;margin-top:3px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-mark">📊</div>Reaktiv · WB Ads</div>
+  <div class="hright">
+    <span class="htag">v2.0</span>
+    <span class="hdate" id="hdate"></span>
+  </div>
+</header>
+
+<div class="tabs-nav">
+  <button class="tnav on" onclick="switchTab('t1','overview')">📈 Обзор</button>
+  <button class="tnav" onclick="switchTab('t2','campaigns')">🎯 Кампании</button>
+  <button class="tnav" onclick="switchTab('t3','keywords')">🔑 Ключи</button>
+</div>
+
+<!-- ═══════════ TAB 1: OVERVIEW ═══════════ -->
+<div id="t1" class="tab on">
+
+  <div id="upload-state">
+    <div class="upload-wrap">
+      <h1>Аналитика рекламы<br>Wildberries</h1>
+      <p>Загрузите выгрузку XWAY — получите разбор кампаний,<br>рекомендации и гипотезы по улучшению.</p>
+      <div class="uzone" id="dz">
+        <input type="file" id="fi" accept=".xlsx,.xls,.csv"/>
+        <div class="uzone-icon">📂</div>
+        <div class="uzone-title">Перетащите файл или нажмите</div>
+        <div class="uzone-sub">XWAY_Кампании_*.xlsx · xls · csv</div>
+      </div>
+      <p style="margin-top:14px;font-size:11px;color:var(--text3)">Данные обрабатываются локально в браузере</p>
+    </div>
+  </div>
+
+  <div id="loader"><div class="spin"></div><div style="color:var(--text3);font-family:var(--mono);font-size:13px" id="ltxt">Читаем файл...</div></div>
+
+  <div id="dash">
+    <div class="dash-top">
+      <div><div class="dash-title" id="dtitle">Аналитика</div><div class="dash-sub" id="dsub"></div></div>
+      <button class="btn" onclick="resetDash()">↩ Загрузить новый файл</button>
+    </div>
+
+    <!-- Alerts -->
+    <div class="alerts" id="alerts"></div>
+
+    <!-- KPI -->
+    <div class="kpi-strip" id="kpis"></div>
+
+    <!-- Charts row 1 -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="cc-head">
+          <div><div class="cc-title">ДРР по группам товаров</div><div class="cc-sub">Цель ≤ 5% · красный = стоп, зелёный = масштабировать</div></div>
+        </div>
+        <div class="cc-legend">
+          <div class="cleg"><div class="cleg-dot" style="background:var(--green)"></div>≤5% — цель</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--amber)"></div>5–12% — норма</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--red)"></div>>12% — проблема</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--border2)"></div>пунктир = цель 5%</div>
+        </div>
+        <div class="chart-wrap" style="height:220px"><canvas id="c_drr"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="cc-head">
+          <div><div class="cc-title">CTR по группам</div><div class="cc-sub">Цель >3% · ниже = проблема с фото или ключами</div></div>
+        </div>
+        <div class="cc-legend">
+          <div class="cleg"><div class="cleg-dot" style="background:var(--green)"></div>>3% — хорошо</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--amber)"></div>2–3% — норма</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--red)"></div><2% — плохо</div>
+        </div>
+        <div class="chart-wrap" style="height:220px"><canvas id="c_ctr"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Charts row 2 -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="cc-head">
+          <div><div class="cc-title">Расход vs Выручка по группам</div><div class="cc-sub">Визуально видно — где реклама окупается</div></div>
+        </div>
+        <div class="cc-legend">
+          <div class="cleg"><div class="cleg-dot" style="background:var(--red);opacity:.7"></div>Расход</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--green);opacity:.7"></div>Выручка</div>
+        </div>
+        <div class="chart-wrap" style="height:220px"><canvas id="c_rev"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="cc-head">
+          <div><div class="cc-title">Пузырьковая карта эффективности</div><div class="cc-sub">X=CTR · Y=ДРР · Размер=Расход · Цель: верхний левый угол</div></div>
+        </div>
+        <div class="cc-legend">
+          <div class="cleg"><div class="cleg-dot" style="background:var(--green)"></div>ДРР ≤5%</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--amber)"></div>ДРР 5–12%</div>
+          <div class="cleg"><div class="cleg-dot" style="background:var(--red)"></div>ДРР >12%</div>
+        </div>
+        <div class="chart-wrap" style="height:220px"><canvas id="c_bubble"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Воронка -->
+    <div class="chart-card wide" style="margin-bottom:14px">
+      <div class="cc-head">
+        <div><div class="cc-title">Воронка конверсии по группам</div><div class="cc-sub">Где теряем покупателей — показы → клики → корзины → заказы</div></div>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="c_funnel"></canvas></div>
+      <div id="funnel-insights" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px"></div>
+    </div>
+
+    <!-- Рекомендации -->
+    <div class="section">
+      <div class="sec-head"><span class="sec-dot"></span><span class="sec-title">Рекомендации по кампаниям</span><span class="sec-count" id="rec-cnt"></span></div>
+      <div class="rec-grid" id="rec-grid"></div>
+    </div>
+
+    <!-- Гипотезы -->
+    <div class="section">
+      <div class="sec-head"><span class="sec-dot" style="background:var(--purple)"></span><span class="sec-title">Гипотезы и точки роста</span></div>
+      <div class="hyp-grid" id="hyp-grid"></div>
+    </div>
+
+    <!-- Table -->
+    <div class="section">
+      <div class="sec-head"><span class="sec-dot" style="background:var(--text3)"></span><span class="sec-title">Все кампании</span><span class="sec-count" id="tbl-cnt"></span></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortTable(0)">Товар <span class="sort">↕</span></th>
+            <th onclick="sortTable(1)">Группа <span class="sort">↕</span></th>
+            <th onclick="sortTable(2)">Зона <span class="sort">↕</span></th>
+            <th onclick="sortTable(3)">Расход ₽ <span class="sort">↕</span></th>
+            <th onclick="sortTable(4)">ДРР % <span class="sort">↕</span></th>
+            <th onclick="sortTable(5)">CTR % <span class="sort">↕</span></th>
+            <th onclick="sortTable(6)">CPC ₽ <span class="sort">↕</span></th>
+            <th onclick="sortTable(7)">Заказы <span class="sort">↕</span></th>
+            <th onclick="sortTable(8)">CPO ₽ <span class="sort">↕</span></th>
+            <th>Статус</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ TAB 2: CAMPAIGNS ═══════════ -->
+<div id="t2" class="tab">
+  <div id="t2-wrap">
+    <div class="t2-header">
+      <h2>Детальный анализ кампании</h2>
+      <p>Выберите кампанию для полного разбора — метрики, воронка, рекомендации</p>
+    </div>
+    <div id="t2-nodata" class="t2-nodata">
+      <div style="font-size:32px">📂</div>
+      <p>Сначала загрузите файл во вкладке «Обзор»</p>
+    </div>
+    <div class="clist" id="clist" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ═══════════ CAMP DETAIL ═══════════ -->
+<div id="camp-pg">
+  <button class="back" onclick="closeCamp()">← Назад к списку</button>
+  <div class="camp-hdr">
+    <div class="camp-name" id="cd-name"></div>
+    <div class="camp-tags" id="cd-tags"></div>
+    <div class="camp-kpis" id="cd-kpis"></div>
+  </div>
+
+  <!-- Funnel visual -->
+  <div class="section">
+    <div class="sec-head"><span class="sec-dot" style="background:var(--blue)"></span><span class="sec-title">Воронка этой кампании</span></div>
+    <div class="funnel-vis" id="cd-funnel"></div>
+    <div id="cd-funnel-notes" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
+
+  <!-- Рекомендации -->
+  <div class="section">
+    <div class="sec-head"><span class="sec-dot"></span><span class="sec-title">Что делать с этой кампанией</span></div>
+    <div class="rec-grid" id="cd-recs"></div>
+  </div>
+
+  <!-- Гипотезы по карточке -->
+  <div class="section">
+    <div class="sec-head"><span class="sec-dot" style="background:var(--purple)"></span><span class="sec-title">Гипотезы по карточке товара</span></div>
+    <div class="hyp-grid" id="cd-hyps"></div>
+  </div>
+</div>
+
+<script>
+// ── utils ──────────────────────────────────────────────
+const n=v=>typeof v==='number'?v:(parseFloat(v)||0);
+const fmt=(v,d=0)=>v==null||isNaN(v)?'—':Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=(v,d=1)=>v>0?fmt(v,d)+'%':'—';
+document.getElementById('hdate').textContent=new Date().toLocaleDateString('ru-RU',{day:'2-digit',month:'short',year:'numeric'});
+
+// targets
+const TARGET_DRR=5, TARGET_CTR=3;
+
+let allRows=[], activeRows=[], sortedRows=[], sortCol=-1, sortDir=1;
+let charts=[];
+
+// ── Tab switch ─────────────────────────────────────────
+function switchTab(id){
+  document.querySelectorAll('.tnav').forEach((b,i)=>b.classList.toggle('on',['t1','t2','t3'][i]===id));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id===id));
+  document.getElementById('camp-pg').style.display='none';
+  if(id==='t2'&&activeRows.length) buildCampList();
+}
+
+// ── Upload ─────────────────────────────────────────────
+const dz=document.getElementById('dz'), fi=document.getElementById('fi');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
+fi.addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0])});
+
+function loadFile(file){
+  document.getElementById('upload-state').style.display='none';
+  document.getElementById('loader').style.display='block';
+  const r=new FileReader();
+  r.onload=e=>{
+    const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+    allRows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null});
+    activeRows=allRows.filter(r=>n(r['Расход, руб.'])>0);
+    sortedRows=[...activeRows].sort((a,b)=>n(b['Расход, руб.'])-n(a['Расход, руб.']));
+    setTimeout(()=>renderDash(file.name),80);
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function resetDash(){
+  charts.forEach(c=>c.destroy());charts=[];
+  document.getElementById('upload-state').style.display='';
+  document.getElementById('loader').style.display='none';
+  document.getElementById('dash').style.display='none';
+  fi.value='';
+}
+
+// ── Main render ────────────────────────────────────────
+function renderDash(fname){
+  const act=activeRows;
+  const totSpend=act.reduce((s,r)=>s+n(r['Расход, руб.']),0);
+  const totOrd=act.reduce((s,r)=>s+n(r['Заказы ,шт']),0);
+  const totRev=act.reduce((s,r)=>s+n(r['Заказы, руб.']),0);
+  const totImpr=act.reduce((s,r)=>s+n(r['Показы']),0);
+  const totClicks=act.reduce((s,r)=>s+n(r['Клики']),0);
+  const totBaskets=act.reduce((s,r)=>s+n(r['Корзины']),0);
+  const totDrr=totRev>0?totSpend/totRev*100:0;
+  const avgCpo=totOrd>0?totSpend/totOrd:0;
+  const avgCtr=totImpr>0?totClicks/totImpr*100:0;
+
+  document.getElementById('dtitle').textContent='Аналитика кампаний';
+  document.getElementById('dsub').textContent=fname+' · '+act.length+' кампаний с расходом';
+
+  // Groups
+  const groups={};
+  act.forEach(r=>{
+    const g=(r['Группа']||'Другое').toString().trim();
+    if(!groups[g])groups[g]={spend:0,rev:0,orders:0,impr:0,clicks:0,baskets:0};
+    const go=groups[g];
+    go.spend+=n(r['Расход, руб.']);go.rev+=n(r['Заказы, руб.']);
+    go.orders+=n(r['Заказы ,шт']);go.impr+=n(r['Показы']);
+    go.clicks+=n(r['Клики']);go.baskets+=n(r['Корзины']);
+  });
+  const gAll=Object.entries(groups).filter(([,g])=>g.spend>50).sort((a,b)=>b[1].spend-a[1].spend);
+  const gNames=gAll.map(([k])=>k);
+  const gData=gAll.map(([,g])=>g);
+
+  // Alerts
+  const stopCamps=act.filter(r=>n(r['Расход, руб.'])>500&&n(r['Заказы ,шт'])===0);
+  const highDrr=act.filter(r=>n(r['ДРР, %'])>12);
+  const stars=act.filter(r=>n(r['ДРР, %'])>0&&n(r['ДРР, %'])<=TARGET_DRR&&n(r['CTR, %'])*100>TARGET_CTR);
+  let alertsHtml='';
+  if(stopCamps.length) alertsHtml+=`<div class="alert danger"><span class="ai">🛑</span><span><strong>${stopCamps.length} кампани${stopCamps.length>1?'й':'я'}</strong> — расход без заказов. Нужна немедленная проверка.</span></div>`;
+  if(highDrr.length) alertsHtml+=`<div class="alert warn"><span class="ai">⚠️</span><span><strong>${highDrr.length} кампани${highDrr.length>1?'й':'я'}</strong> с ДРР >12%. Требуют оптимизации.</span></div>`;
+  if(stars.length) alertsHtml+=`<div class="alert good"><span class="ai">🚀</span><span><strong>${stars.length} кампани${stars.length>1?'й':'я'}</strong> выполняют цель по ДРР ≤5% — масштабировать!</span></div>`;
+  document.getElementById('alerts').innerHTML=alertsHtml;
+
+  // KPIs
+  const drrOk=totDrr<=TARGET_DRR, ctrOk=avgCtr>=TARGET_CTR;
+  document.getElementById('kpis').innerHTML=`
+    <div class="kpi a"><div class="kpi-l">РАСХОД</div><div class="kpi-v accent">${fmt(totSpend)} ₽</div><div class="kpi-s">${act.length} кампаний</div></div>
+    <div class="kpi ${drrOk?'g':'r'}"><div class="kpi-l">ДРР ОБЩИЙ</div><div class="kpi-v ${drrOk?'green':'red'}">${fmt(totDrr,1)}%</div><span class="kpi-target ${drrOk?'ok':'bad'}">цель ≤${TARGET_DRR}% · ${drrOk?'✓ выполнено':'✗ выше цели'}</span></div>
+    <div class="kpi"><div class="kpi-l">ЗАКАЗЫ</div><div class="kpi-v">${fmt(totOrd)} шт</div><div class="kpi-s">${fmt(totRev)} ₽ выручка</div></div>
+    <div class="kpi"><div class="kpi-l">CPO</div><div class="kpi-v">${fmt(avgCpo)} ₽</div><div class="kpi-s">стоимость заказа</div></div>
+    <div class="kpi ${ctrOk?'g':'r'}"><div class="kpi-l">CTR СРЕДНИЙ</div><div class="kpi-v ${ctrOk?'green':'red'}">${fmt(avgCtr,2)}%</div><span class="kpi-target ${ctrOk?'ok':'bad'}">цель >${TARGET_CTR}% · ${ctrOk?'✓ выполнено':'✗ ниже цели'}</span></div>
+    <div class="kpi"><div class="kpi-l">КОНВЕРСИЯ</div><div class="kpi-v">${totClicks>0?fmt(totBaskets/totClicks*100,1):'—'}%</div><div class="kpi-s">клик → корзина</div></div>
+  `;
+
+  charts.forEach(c=>c.destroy());charts=[];
+  buildCharts(gNames,gData,act);
+  buildRecs(act,groups);
+  buildHyps(act,groups);
+  buildTable();
+
+  document.getElementById('loader').style.display='none';
+  document.getElementById('dash').style.display='block';
+}
+
+// ── Chart helpers ──────────────────────────────────────
+const gc='rgba(255,255,255,.05)', tc='#5a5768', tx2='#9895a8';
+
+function buildCharts(gNames,gData,act){
+  const gDrr=gData.map(g=>g.rev>0?+(g.spend/g.rev*100).toFixed(1):0);
+  const gCtr=gData.map(g=>g.impr>0?+(g.clicks/g.impr*100).toFixed(2):0);
+  const gSpend=gData.map(g=>+g.spend.toFixed(0));
+  const gRev=gData.map(g=>+g.rev.toFixed(0));
+
+  // c_drr
+  charts.push(new Chart(document.getElementById('c_drr'),{
+    type:'bar',
+    data:{labels:gNames,datasets:[
+      {data:gDrr,backgroundColor:gDrr.map(v=>v===0?'rgba(90,87,104,.3)':v<=TARGET_DRR?'rgba(62,207,142,.6)':v<=12?'rgba(245,166,35,.6)':'rgba(241,107,107,.65)'),borderRadius:5,borderSkipped:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{
+      legend:{display:false},
+      annotation:{annotations:{line1:{type:'line',yMin:TARGET_DRR,yMax:TARGET_DRR,borderColor:'rgba(62,207,142,.5)',borderWidth:1.5,borderDash:[4,4],label:{content:'Цель 5%',display:true,position:'end',color:'var(--green)',font:{size:10}}}}}
+    },scales:{
+      y:{ticks:{color:tc,font:{size:10},callback:v=>v+'%'},grid:{color:gc},min:0},
+      x:{ticks:{color:tx2,font:{size:10},maxRotation:30},grid:{display:false}}
+    }}
+  }));
+
+  // c_ctr
+  charts.push(new Chart(document.getElementById('c_ctr'),{
+    type:'bar',
+    data:{labels:gNames,datasets:[{data:gCtr,backgroundColor:gCtr.map(v=>v===0?'rgba(90,87,104,.3)':v>=TARGET_CTR?'rgba(62,207,142,.6)':v>=2?'rgba(245,166,35,.6)':'rgba(241,107,107,.65)'),borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+      y:{ticks:{color:tc,font:{size:10},callback:v=>v+'%'},grid:{color:gc},min:0},
+      x:{ticks:{color:tx2,font:{size:10},maxRotation:30},grid:{display:false}}
+    }}
+  }));
+
+  // c_rev — grouped bar
+  charts.push(new Chart(document.getElementById('c_rev'),{
+    type:'bar',
+    data:{labels:gNames,datasets:[
+      {label:'Расход',data:gSpend,backgroundColor:'rgba(241,107,107,.55)',borderRadius:4},
+      {label:'Выручка',data:gRev,backgroundColor:'rgba(62,207,142,.55)',borderRadius:4}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+      y:{ticks:{color:tc,font:{size:10},callback:v=>v>=1000?(v/1000).toFixed(0)+'К':v},grid:{color:gc}},
+      x:{ticks:{color:tx2,font:{size:10},maxRotation:30},grid:{display:false}}
+    }}
+  }));
+
+  // c_bubble — CTR vs DRR, size=spend
+  const withOrd=act.filter(r=>n(r['ДРР, %'])>0&&n(r['Расход, руб.'])>200);
+  const maxSpend=Math.max(...withOrd.map(r=>n(r['Расход, руб.'])));
+  const bubbleData=withOrd.map(r=>{
+    const drr=n(r['ДРР, %']);const ctr=n(r['CTR, %'])*100;const sp=n(r['Расход, руб.']);
+    return{x:+ctr.toFixed(2),y:+drr.toFixed(1),r:Math.max(4,Math.round(sp/maxSpend*28)),name:(r['Артикул товара у продавца']||'').toString().substring(0,16),drr,ctr,sp};
+  });
+  charts.push(new Chart(document.getElementById('c_bubble'),{
+    type:'bubble',
+    data:{datasets:[{
+      data:bubbleData,
+      backgroundColor:bubbleData.map(d=>d.drr<=TARGET_DRR?'rgba(62,207,142,.5)':d.drr<=12?'rgba(245,166,35,.5)':'rgba(241,107,107,.5)'),
+      borderColor:bubbleData.map(d=>d.drr<=TARGET_DRR?'rgba(62,207,142,.9)':d.drr<=12?'rgba(245,166,35,.9)':'rgba(241,107,107,.9)'),
+      borderWidth:1
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>{const d=ctx.raw;return[d.name,`ДРР: ${d.drr}% | CTR: ${d.ctr.toFixed(2)}%`,`Расход: ${fmt(d.sp)} ₽`]}}}
+    },scales:{
+      x:{title:{display:true,text:'CTR %',color:tc,font:{size:10}},ticks:{color:tc,font:{size:10},callback:v=>v+'%'},grid:{color:gc},min:0},
+      y:{title:{display:true,text:'ДРР %',color:tc,font:{size:10}},ticks:{color:tc,font:{size:10},callback:v=>v+'%'},grid:{color:gc},min:0}
+    }}
+  }));
+
+  // c_funnel — grouped bar funnel
+  const top6=gNames.slice(0,6);
+  const gd=top6.map(g=>{const found=gData[gNames.indexOf(g)];return found;});
+  const maxImpr=Math.max(...gd.map(g=>g.impr));
+  charts.push(new Chart(document.getElementById('c_funnel'),{
+    type:'bar',
+    data:{labels:top6,datasets:[
+      {label:'Показы /100',data:gd.map(g=>Math.round(g.impr/100)),backgroundColor:'rgba(77,166,255,.25)',borderRadius:3,borderSkipped:false},
+      {label:'Клики',data:gd.map(g=>g.clicks),backgroundColor:'rgba(124,106,245,.5)',borderRadius:3,borderSkipped:false},
+      {label:'Корзины',data:gd.map(g=>g.baskets),backgroundColor:'rgba(245,166,35,.55)',borderRadius:3,borderSkipped:false},
+      {label:'Заказы ×10',data:gd.map(g=>g.orders*10),backgroundColor:'rgba(62,207,142,.65)',borderRadius:3,borderSkipped:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{
+      display:true,position:'top',labels:{color:tx2,font:{size:10},boxWidth:10,padding:14}
+    }},scales:{
+      y:{ticks:{color:tc,font:{size:10}},grid:{color:gc}},
+      x:{ticks:{color:tx2,font:{size:10}},grid:{display:false}}
+    }}
+  }));
+
+  // Funnel insights
+  const fi=[];
+  gd.forEach((g,i)=>{
+    const clickPct=g.impr>0?g.clicks/g.impr*100:0;
+    const baskPct=g.clicks>0?g.baskets/g.clicks*100:0;
+    const ordPct=g.baskets>0?g.orders/g.baskets*100:0;
+    if(clickPct>0&&clickPct<TARGET_CTR) fi.push(`<div class="alert warn" style="flex:0 0 auto"><span class="ai">📸</span><span><strong>${top6[i]}</strong>: CTR ${fmt(clickPct,2)}% — смените фото</span></div>`);
+    if(baskPct>0&&baskPct<5) fi.push(`<div class="alert warn" style="flex:0 0 auto"><span class="ai">🔑</span><span><strong>${top6[i]}</strong>: клик→корзина ${fmt(baskPct,1)}% — нецелевые ключи</span></div>`);
+    if(ordPct>0&&ordPct<20) fi.push(`<div class="alert warn" style="flex:0 0 auto"><span class="ai">💰</span><span><strong>${top6[i]}</strong>: корзина→заказ ${fmt(ordPct,1)}% — проверьте цену</span></div>`);
+  });
+  document.getElementById('funnel-insights').innerHTML=fi.slice(0,6).join('');
+}
+
+// ── Recommendations ────────────────────────────────────
+function buildRecs(act,groups){
+  const recs=[];
+
+  // 1. Нет заказов — стоп
+  act.filter(r=>n(r['Расход, руб.'])>500&&n(r['Заказы ,шт'])===0).forEach(r=>{
+    const sp=n(r['Расход, руб.']);const art=(r['Артикул товара у продавца']||'').toString();
+    recs.push({type:'stop',ico:'🛑',title:'Остановить: нет заказов',art,
+      body:`Расход <strong>${fmt(sp)} ₽</strong>, заказов 0. Клики есть (${n(r['Клики'])} шт), но конверсии нет. Продолжать = сливать бюджет.`,
+      actions:['⏸ Поставить на паузу','Аудит карточки','Сменить ключи']});
+  });
+
+  // 2. ДРР > 20% — стоп/срочно
+  act.filter(r=>n(r['ДРР, %'])>20).forEach(r=>{
+    const sp=n(r['Расход, руб.']);const drr=n(r['ДРР, %']);
+    recs.push({type:'stop',ico:'🔴',title:`ДРР ${fmt(drr,1)}% — критично`,art:(r['Артикул товара у продавца']||'').toString(),
+      body:`При ДРР <strong>${fmt(drr,1)}%</strong> каждый рубль выручки стоит ${fmt(drr/100,2)} ₽ рекламы. Нужно снизить ставку минимум вдвое или остановить кампанию.`,
+      actions:['↓ Ставку −50%','⏸ Пауза до аудита','Проверить цену vs конкурентов']});
+  });
+
+  // 3. ДРР > 12% — оптимизировать
+  act.filter(r=>n(r['ДРР, %'])>12&&n(r['ДРР, %'])<=20&&n(r['Заказы ,шт'])>0).forEach(r=>{
+    const drr=n(r['ДРР, %']);const ctr=n(r['CTR, %'])*100;
+    recs.push({type:'fix',ico:'⚠️',title:`ДРР ${fmt(drr,1)}% → цель 5%`,art:(r['Артикул товара у продавца']||'').toString(),
+      body:`ДРР выше цели в ${fmt(drr/TARGET_DRR,1)}×. ${ctr<TARGET_CTR?`CTR ${fmt(ctr,2)}% ниже нормы — нецелевые показы.`:'CTR нормальный — проблема в конверсии.'} Снизить ставку на 20–30%, почистить кластеры.`,
+      actions:['↓ Ставку −25%','Почистить ключи','Добавить минус-фразы']});
+  });
+
+  // 4. CTR < 2% — фото
+  act.filter(r=>n(r['Расход, руб.'])>500&&n(r['CTR, %'])*100>0&&n(r['CTR, %'])*100<2).forEach(r=>{
+    const ctr=n(r['CTR, %'])*100;const cpc=n(r['CPC, руб.']);
+    recs.push({type:'fix',ico:'📸',title:`CTR ${fmt(ctr,2)}% — нужно фото`,art:(r['Артикул товара у продавца']||'').toString(),
+      body:`CTR <strong>${fmt(ctr,2)}%</strong> вдвое ниже цели ${TARGET_CTR}%. CPC ${fmt(cpc,1)} ₽ завышен. Повышение CTR до ${TARGET_CTR}% снизит CPC до ~${fmt(cpc*ctr/TARGET_CTR,1)} ₽.`,
+      actions:['A/B тест главного фото','Добавить инфографику','Тест белый/лайфстайл фон']});
+  });
+
+  // 5. Масштабировать — ДРР ≤5% и CTR ≥3
+  act.filter(r=>n(r['ДРР, %'])>0&&n(r['ДРР, %'])<=TARGET_DRR&&n(r['CTR, %'])*100>=TARGET_CTR).forEach(r=>{
+    const drr=n(r['ДРР, %']);const sp=n(r['Расход, руб.']);
+    recs.push({type:'scale',ico:'🚀',title:`Масштабировать! ДРР ${fmt(drr,1)}%`,art:(r['Артикул товара у продавца']||'').toString(),
+      body:`ДРР <strong>${fmt(drr,1)}%</strong> — выполняет цель. CTR <strong>${fmt(n(r['CTR, %'])*100,2)}%</strong> в норме. При текущем CPO <strong>${fmt(n(r['CPO, руб.']))} ₽</strong> выгодно наращивать объём.`,
+      actions:[`↑ Бюджет до ${fmt(sp*2)} ₽`,`↑ Ставку +15%`,'Запустить вторую зону']});
+  });
+
+  // 6. Поиск работает — добавить Рекомендации
+  act.filter(r=>(r['Зона показов']||'').toString()==='Поиск'&&n(r['ДРР, %'])>0&&n(r['ДРР, %'])<=8&&n(r['Заказы ,шт'])>2).forEach(r=>{
+    recs.push({type:'info',ico:'📡',title:'Добавить зону Рекомендации',art:(r['Артикул товара у продавца']||'').toString(),
+      body:`Поиск работает (ДРР ${fmt(n(r['ДРР, %']),1)}%). Запуск Рекомендаций расширит охват на 30–50% без конкуренции за поисковые позиции.`,
+      actions:['Создать кампанию Рекомендации',`Ставка: ${Math.round(n(r['Ставка'])*0.7)||200} ₽`]});
+  });
+
+  const grid=document.getElementById('rec-grid');
+  const sorted=[...recs].sort((a,b)=>{const o={stop:0,fix:1,scale:2,info:3};return o[a.type]-o[b.type];});
+  grid.innerHTML=sorted.slice(0,12).map(rec=>`
+    <div class="rec ${rec.type}">
+      <div class="rec-head"><span class="rec-ico">${rec.ico}</span><span class="rec-ttl">${rec.title}</span></div>
+      <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:7px">${rec.art.substring(0,30)}</div>
+      <div class="rec-body">${rec.body}</div>
+      <div class="rec-actions">${rec.actions.map(a=>`<span class="rtag">${a}</span>`).join('')}</div>
+    </div>`).join('');
+  document.getElementById('rec-cnt').textContent=sorted.length+' рекомендаций';
+}
+
+// ── Hypotheses ─────────────────────────────────────────
+function buildHyps(act,groups){
+  const hyps=[];
+
+  // Low CTR → photo
+  const lowCtr=act.filter(r=>n(r['CTR, %'])*100>0&&n(r['CTR, %'])*100<TARGET_CTR&&n(r['Расход, руб.'])>300);
+  if(lowCtr.length>=2) hyps.push({ico:'📸',title:'Слабые главные фото',
+    body:`<strong>${lowCtr.length} кампаний</strong> с CTR ниже ${TARGET_CTR}%. Пользователи видят карточку в поиске, но не кликают. Скорее всего — неинформативное фото, нет инфографики или скучный ракурс.`,
+    where:'<span>Что проверить:</span> главное фото — инфографика с выгодой, светлый фон, крупный план товара. Протестируйте 3 варианта A/B.'});
+
+  // Low basket conversion → keys
+  const lowBask=act.filter(r=>n(r['Клики'])>20&&n(r['Корзины'])/n(r['Клики'])<0.04&&n(r['Клики'])>0);
+  if(lowBask.length>=2) hyps.push({ico:'🔑',title:'Нецелевые ключи в кампаниях',
+    body:`<strong>${lowBask.length} кампаний</strong>: кликов много, корзин мало (<4%). Трафик идёт по широким или нерелевантным фразам — пользователи приходят, не видят то, что искали, и уходят.`,
+    where:'<span>Что проверить:</span> добавить минус-слова, убрать широкие кластеры, проверить поисковые запросы в XWAY. Оставить только коммерческие запросы с явным намерением купить.'});
+
+  // Low order conversion → price / reviews
+  const lowOrd=act.filter(r=>n(r['Корзины'])>5&&n(r['Заказы ,шт'])/n(r['Корзины'])<0.2);
+  if(lowOrd.length>=2) hyps.push({ico:'💰',title:'Корзина не конвертирует в заказ',
+    body:`<strong>${lowOrd.length} кампаний</strong>: добавляют в корзину, но не заказывают (<20%). Чаще всего — цена выше конкурентов, мало отзывов или долгая доставка.`,
+    where:'<span>Что проверить:</span> цена vs топ-3 конкурентов, количество и качество отзывов (цель >20), срок доставки, наличие размеров/цветов на складе.'});
+
+  // Zero orders + high spend
+  const zeroCamps=act.filter(r=>n(r['Заказы ,шт'])===0&&n(r['Расход, руб.'])>500);
+  if(zeroCamps.length) hyps.push({ico:'🔍',title:'Карточки без конверсии',
+    body:`<strong>${zeroCamps.length} кампаний</strong> потратили деньги, но заказов 0. Возможные причины: нет отзывов, плохие фото, цена выше рынка, мало размеров в наличии.`,
+    where:'<span>Что проверить:</span> рейтинг карточки (цель >4.5), количество отзывов (цель >10), наличие на складе, цену, индекс локализации.'});
+
+  // High DRR in recommendations vs search
+  const recCamps=act.filter(r=>(r['Зона показов']||'').toString()==='Рекомендации');
+  const srchCamps=act.filter(r=>(r['Зона показов']||'').toString()==='Поиск');
+  const avgRecDrr=recCamps.filter(r=>n(r['ДРР, %'])>0).reduce((s,r,_,a)=>s+n(r['ДРР, %'])/a.length,0);
+  const avgSrchDrr=srchCamps.filter(r=>n(r['ДРР, %'])>0).reduce((s,r,_,a)=>s+n(r['ДРР, %'])/a.length,0);
+  if(avgRecDrr>avgSrchDrr*1.3&&recCamps.length>1) hyps.push({ico:'📡',title:'Рекомендации дороже Поиска',
+    body:`Средний ДРР Рекомендаций <strong>${fmt(avgRecDrr,1)}%</strong> vs Поиск <strong>${fmt(avgSrchDrr,1)}%</strong>. Бюджет выгоднее перераспределить в пользу Поиска.`,
+    where:'<span>Что сделать:</span> снизить ставки в Рекомендациях на 20–30%, увеличить бюджет Поиска для кампаний с ДРР ≤5%.'});
+
+  document.getElementById('hyp-grid').innerHTML=hyps.map(h=>`
+    <div class="hyp">
+      <div class="hyp-top"><span class="hyp-ico">${h.ico}</span><span class="hyp-ttl">${h.title}</span></div>
+      <div class="hyp-body">${h.body}</div>
+      <div class="hyp-where">${h.where}</div>
+    </div>`).join('');
+}
+
+// ── Table ──────────────────────────────────────────────
+function buildTable(){
+  document.getElementById('tbl-cnt').textContent=sortedRows.length+' кампаний';
+  document.getElementById('tbody').innerHTML=sortedRows.map((r,i)=>{
+    const sp=n(r['Расход, руб.']);const dr=n(r['ДРР, %']);const ct=n(r['CTR, %'])*100;
+    const cp=n(r['CPC, руб.']);const or=n(r['Заказы ,шт']);const cpo=n(r['CPO, руб.']);
+    let pc,pt;
+    if(or===0&&sp>500){pc='pr';pt='⛔ Нет заказов';}
+    else if(dr>0&&dr<=TARGET_DRR&&ct>=TARGET_CTR){pc='pg';pt='🚀 Цель';}
+    else if(dr>0&&dr<=TARGET_DRR){pc='pg';pt='✓ ДРР OK';}
+    else if(dr>12){pc='pr';pt='▲ Высокий ДРР';}
+    else if(ct>0&&ct<2){pc='pa';pt='▼ Низкий CTR';}
+    else if(dr>0){pc='pa';pt='~ Норма';}
+    else{pc='pb';pt='? Нет данных';}
+    return `<tr class="crow" onclick="openCamp(${i})">
+      <td class="nm" title="${r['Артикул товара у продавца']||''}">${(r['Артикул товара у продавца']||'').toString().substring(0,22)}</td>
+      <td>${(r['Группа']||'').toString().trim()}</td>
+      <td>${r['Зона показов']||''}</td>
+      <td class="mo">${fmt(sp)}</td>
+      <td class="mo" style="color:${dr===0?'var(--text3)':dr<=TARGET_DRR?'var(--green)':dr<=12?'var(--amber)':'var(--red)'}">${dr>0?fmt(dr,1)+'%':'—'}</td>
+      <td class="mo" style="color:${ct===0?'var(--text3)':ct>=TARGET_CTR?'var(--green)':ct>=2?'var(--amber)':'var(--red)'}">${ct>0?fmt(ct,2)+'%':'—'}</td>
+      <td class="mo">${cp>0?fmt(cp,1):'—'}</td>
+      <td class="mo" style="color:var(--text)">${or>0?or:'—'}</td>
+      <td class="mo">${cpo>0?fmt(cpo):'—'}</td>
+      <td><span class="pill ${pc}">${pt}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function sortTable(col){
+  if(sortCol===col) sortDir*=-1; else{sortCol=col;sortDir=1;}
+  const keys=['Артикул товара у продавца','Группа','Зона показов','Расход, руб.','ДРР, %','CTR, %','CPC, руб.','Заказы ,шт','CPO, руб.'];
+  sortedRows.sort((a,b)=>{
+    const av=n(a[keys[col]])||( typeof a[keys[col]]==='string'?a[keys[col]]:0);
+    const bv=n(b[keys[col]])||( typeof b[keys[col]]==='string'?b[keys[col]]:0);
+    if(typeof av==='string') return av.localeCompare(bv)*sortDir;
+    return (av-bv)*sortDir;
+  });
+  buildTable();
+}
+
+// ── Camp list (Tab2) ───────────────────────────────────
+function buildCampList(){
+  document.getElementById('t2-nodata').style.display='none';
+  document.getElementById('clist').style.display='grid';
+  document.getElementById('clist').innerHTML=sortedRows.map((r,i)=>{
+    const sp=n(r['Расход, руб.']);const dr=n(r['ДРР, %']);const or=n(r['Заказы ,шт']);
+    let pc,pt;
+    if(or===0&&sp>500){pc='pr';pt='⛔ Нет заказов';}
+    else if(dr>0&&dr<=TARGET_DRR){pc='pg';pt='🚀 Цель ДРР';}
+    else if(dr>12){pc='pr';pt='▲ Высокий ДРР';}
+    else if(dr>0){pc='pa';pt='~ Норма';}
+    else{pc='pb';pt='? Нет данных';}
+    return `<div class="cli" onclick="openCamp(${i})">
+      <div>
+        <div class="cli-name">${(r['Артикул товара у продавца']||'').toString().substring(0,40)}</div>
+        <div class="cli-meta">${(r['Группа']||'').toString().trim()} · ${r['Зона показов']||''} · ${fmt(sp)} ₽ · ДРР ${dr>0?fmt(dr,1)+'%':'—'}</div>
+      </div>
+      <div class="cli-right"><span class="pill ${pc}">${pt}</span><span class="cli-arr">›</span></div>
+    </div>`;
+  }).join('');
+}
+
+// ── Campaign detail ────────────────────────────────────
+function openCamp(idx){
+  const r=sortedRows[idx];if(!r) return;
+  // Switch to t2 visually but show detail overlay
+  document.querySelectorAll('.tab').forEach(t=>t.style.display='none');
+  document.getElementById('camp-pg').style.display='block';
+  window.scrollTo(0,0);
+
+  const art=(r['Артикул товара у продавца']||'').toString();
+  const grp=(r['Группа']||'').toString().trim();
+  const zone=r['Зона показов']||'';
+  const sp=n(r['Расход, руб.']);
+  const dr=n(r['ДРР, %']);
+  const ct=n(r['CTR, %'])*100;
+  const cp=n(r['CPC, руб.']);
+  const or=n(r['Заказы ,шт']);
+  const cpo=n(r['CPO, руб.']);
+  const rev=n(r['Заказы, руб.']);
+  const impr=n(r['Показы']);
+  const clicks=n(r['Клики']);
+  const basks=n(r['Корзины']);
+  const stavka=n(r['Ставка']);
+  const budget=n(r['Бюджет']);
+  const drr2=n(r['ДРР с заказами др. артикулов, %']);
+
+  document.getElementById('cd-name').textContent=art;
+  document.getElementById('cd-tags').innerHTML=[grp,zone,r['Тип кампании']||'Аукцион',stavka?`Ставка: ${stavka} ₽`:'',budget?`Бюджет: ${fmt(budget)} ₽`:''].filter(Boolean).map(t=>`<span class="ctag">${t}</span>`).join('');
+
+  const drrC=dr===0?'var(--text3)':dr<=TARGET_DRR?'var(--green)':dr<=12?'var(--amber)':'var(--red)';
+  const ctrC=ct===0?'var(--text3)':ct>=TARGET_CTR?'var(--green)':ct>=2?'var(--amber)':'var(--red)';
+  document.getElementById('cd-kpis').innerHTML=`
+    <div class="ck"><div class="ck-l">РАСХОД</div><div class="ck-v" style="color:var(--accent)">${fmt(sp)} ₽</div></div>
+    <div class="ck"><div class="ck-l">ДРР</div><div class="ck-v" style="color:${drrC}">${dr>0?fmt(dr,1)+'%':'—'}</div></div>
+    <div class="ck"><div class="ck-l">ЗАКАЗЫ</div><div class="ck-v">${or>0?or:'—'}</div></div>
+    <div class="ck"><div class="ck-l">CPO</div><div class="ck-v">${cpo>0?fmt(cpo)+' ₽':'—'}</div></div>
+    <div class="ck"><div class="ck-l">CTR</div><div class="ck-v" style="color:${ctrC}">${ct>0?fmt(ct,2)+'%':'—'}</div></div>
+    <div class="ck"><div class="ck-l">CPC</div><div class="ck-v">${cp>0?fmt(cp,1)+' ₽':'—'}</div></div>
+    <div class="ck"><div class="ck-l">ПОКАЗЫ</div><div class="ck-v">${fmt(impr)}</div></div>
+    <div class="ck"><div class="ck-l">КЛИКИ</div><div class="ck-v">${fmt(clicks)}</div></div>
+    <div class="ck"><div class="ck-l">КОРЗИНЫ</div><div class="ck-v">${fmt(basks)}</div></div>
+    ${drr2>0?`<div class="ck"><div class="ck-l">ДРР С ДР.</div><div class="ck-v" style="color:var(--green)">${fmt(drr2,1)}%</div></div>`:''}
+  `;
+
+  // Funnel visual
+  const fSteps=[
+    {label:'Показы',val:impr,color:'rgba(77,166,255,.6)'},
+    {label:'Клики',val:clicks,color:'rgba(124,106,245,.7)',conv:impr>0?clicks/impr*100:0,convLabel:'CTR'},
+    {label:'Корзины',val:basks,color:'rgba(245,166,35,.7)',conv:clicks>0?basks/clicks*100:0,convLabel:'клик→корзина'},
+    {label:'Заказы',val:or,color:'rgba(62,207,142,.8)',conv:basks>0?or/basks*100:0,convLabel:'корзина→заказ'}
+  ];
+  const maxVal=Math.max(...fSteps.map(s=>s.val));
+  document.getElementById('cd-funnel').innerHTML=fSteps.map(s=>{
+    const h=maxVal>0?Math.max(8,Math.round(s.val/maxVal*120)):8;
+    const convOk=s.conv===undefined?true:s.convLabel==='CTR'?s.conv>=TARGET_CTR:s.convLabel==='клик→корзина'?s.conv>=5:s.conv>=20;
+    const convColor=s.conv===undefined?'var(--text3)':convOk?'var(--green)':'var(--red)';
+    return `<div class="fstep">
+      <div class="fbar-wrap" style="display:flex;align-items:flex-end;justify-content:center;height:130px">
+        <div class="fbar" style="width:80%;height:${h}px;background:${s.color}"></div>
+      </div>
+      <div class="fval">${s.val>0?s.val>1000?fmt(s.val):s.val:'—'}</div>
+      <div class="flabel">${s.label}</div>
+      ${s.conv!==undefined?`<div class="fconv" style="color:${convColor}">${fmt(s.conv,1)}%</div>`:''}
+    </div>`;
+  }).join('');
+
+  // Funnel notes
+  const fnotes=[];
+  const ctrStep=fSteps[1];const baskStep=fSteps[2];const ordStep=fSteps[3];
+  if(ct>0&&ct<TARGET_CTR) fnotes.push(`<div class="alert warn"><span class="ai">📸</span><span>CTR ${fmt(ct,2)}% < цели ${TARGET_CTR}% — проблема с фото или нерелевантные показы</span></div>`);
+  if(clicks>0&&basks/clicks<0.04) fnotes.push(`<div class="alert warn"><span class="ai">🔑</span><span>Клик→корзина ${fmt(basks/clicks*100,1)}% — нецелевые ключи, не то что искали</span></div>`);
+  if(basks>0&&or/basks<0.2) fnotes.push(`<div class="alert warn"><span class="ai">💰</span><span>Корзина→заказ ${fmt(or/basks*100,1)}% — проверьте цену и отзывы</span></div>`);
+  if(or===0&&sp>300) fnotes.push(`<div class="alert danger"><span class="ai">🛑</span><span>Ноль заказов при расходе ${fmt(sp)} ₽ — нужен аудит карточки</span></div>`);
+  document.getElementById('cd-funnel-notes').innerHTML=fnotes.join('');
+
+  // Camp recs
+  const crecs=[];
+  if(dr<=TARGET_DRR&&dr>0&&ct>=TARGET_CTR&&sp>0){
+    crecs.push({type:'scale',ico:'🚀',title:'Масштабировать — цель достигнута',
+      body:`ДРР <strong>${fmt(dr,1)}%</strong> ≤ цели, CTR <strong>${fmt(ct,2)}%</strong> ≥ ${TARGET_CTR}%. Кампания эффективна. Поднять бюджет до <strong>${fmt(sp*2)} ₽</strong>, ставку +15–20%.`,
+      actions:[`↑ Бюджет до ${fmt(sp*2)} ₽`,`↑ Ставку +15%`,zone==='Поиск'?'Запустить Рекомендации':'Запустить Поиск']});
+  }
+  if(dr>20){
+    crecs.push({type:'stop',ico:'🔴',title:'Критический ДРР — остановить',
+      body:`ДРР <strong>${fmt(dr,1)}%</strong> в ${fmt(dr/TARGET_DRR,0)}× выше цели. Выручка <strong>${fmt(rev)} ₽</strong> при расходе <strong>${fmt(sp)} ₽</strong>. Остановить или снизить ставку вдвое.`,
+      actions:['⏸ Поставить на паузу',`↓ Ставку до ${Math.round(stavka*0.5)} ₽`,'Проверить цену vs конкуренты']});
+  } else if(dr>12){
+    crecs.push({type:'fix',ico:'⚠️',title:`Снизить ДРР с ${fmt(dr,1)}% до цели 5%`,
+      body:`Нужно снизить расход или поднять выручку. Почистите нерабочие кластеры, снизьте ставку на 20%, добавьте минус-фразы для нецелевого трафика.`,
+      actions:['↓ Ставку −20%','Почистить кластеры','Добавить минус-фразы','Проверить CR карточки']});
+  }
+  if(ct>0&&ct<2){
+    crecs.push({type:'fix',ico:'📸',title:`Поднять CTR с ${fmt(ct,2)}% до ${TARGET_CTR}%`,
+      body:`Низкий CTR = дорогие клики. CPC <strong>${fmt(cp,1)} ₽</strong>. При CTR ${TARGET_CTR}% CPC снизится до ~<strong>${fmt(cp*ct/TARGET_CTR,1)} ₽</strong>. Протестируйте новое главное фото.`,
+      actions:['A/B тест 3 фото','Добавить инфографику','Проверить релевантность ключей']});
+  } else if(ct>0&&ct<TARGET_CTR){
+    crecs.push({type:'fix',ico:'📸',title:`CTR ${fmt(ct,2)}% — улучшить фото`,
+      body:`CTR чуть ниже цели ${TARGET_CTR}%. Небольшое улучшение даст заметный эффект на CPC и объём трафика.`,
+      actions:['Тест светлого фона','Добавить текст на фото','Проверить заголовок']});
+  }
+  if(or===0&&sp>300){
+    crecs.push({type:'stop',ico:'🛑',title:'Ноль заказов — аудит карточки',
+      body:`Расход <strong>${fmt(sp)} ₽</strong>, заказов нет. Трафик идёт, но не конвертируется. Проблема в карточке или нецелевых ключах — не в рекламе.`,
+      actions:['Проверить фото и описание','Сравнить цену с топ-5','Проверить наличие на складе','⏸ Пауза до исправления']});
+  }
+  if(crecs.length===0){
+    crecs.push({type:'info',ico:'ℹ️',title:'Кампания в норме',
+      body:`Показатели в допустимых пределах. Накапливайте статистику — минимум 30 кликов для выводов. Следите за динамикой ДРР.`,
+      actions:['Ждать накопления данных','Следить за CTR']});
+  }
+  document.getElementById('cd-recs').innerHTML=crecs.map(rec=>`
+    <div class="rec ${rec.type}">
+      <div class="rec-head"><span class="rec-ico">${rec.ico}</span><span class="rec-ttl">${rec.title}</span></div>
+      <div class="rec-body">${rec.body}</div>
+      <div class="rec-actions">${rec.actions.map(a=>`<span class="rtag">${a}</span>`).join('')}</div>
+    </div>`).join('');
+
+  // Card hypotheses
+  const chyps=[];
+  if(ct>0&&ct<TARGET_CTR) chyps.push({ico:'📸',title:'Главное фото не цепляет',
+    body:`CTR <strong>${fmt(ct,2)}%</strong> — пользователи видят карточку, но не кликают. Первое фото не транслирует ценность товара.`,
+    where:`<span>Что проверить:</span> Главное фото — белый фон vs лайфстайл, инфографика с ключевым преимуществом, крупный план. Цель: CTR >${TARGET_CTR}%.`});
+  if(clicks>0&&basks/clicks<0.05) chyps.push({ico:'🎯',title:'Нецелевой трафик по ключам',
+    body:`Клик→корзина <strong>${fmt(basks/clicks*100,1)}%</strong>. Покупатели приходят по нерелевантным запросам — товар не соответствует их ожиданиям.`,
+    where:'<span>Что проверить:</span> Список поисковых фраз в XWAY. Удалите слова без покупательского намерения. Добавьте минус-слова для смежных категорий.'});
+  if(basks>0&&or/basks<0.25) chyps.push({ico:'💰',title:'Цена или условия отпугивают',
+    body:`Корзина→заказ <strong>${fmt(or/basks*100,1)}%</strong>. Добавили в корзину, но не купили — скорее всего нашли дешевле или смутили условия.`,
+    where:'<span>Что проверить:</span> Сравните цену с топ-5 конкурентами в этой категории. Проверьте скорость доставки, наличие нужных размеров, рейтинг и отзывы (цель >4.5 и >15 отзывов).'});
+  if(or===0) chyps.push({ico:'⭐',title:'Карточка не готова к рекламе',
+    body:`Ноль заказов говорит о проблеме в самой карточке — реклама лишь усиливает то, что уже есть. Сначала карточка, потом трафик.`,
+    where:'<span>Чеклист:</span> ≥10 отзывов · рейтинг >4.3 · 6–8 фото с инфографикой · видео · подробное описание · оптимизированные ключи в заголовке · наличие на складе FBO.'});
+  if(ct>0&&ct>=TARGET_CTR&&or>0&&dr>8) chyps.push({ico:'🔄',title:'Хороший трафик, но высокий CPO',
+    body:`CTR хороший, заказы есть — но ДРР выше цели. Проблема не в трафике, а в марже или цене рекламы.`,
+    where:'<span>Что сделать:</span> Снизить ставку на 15–20% — CTR позволяет. Проверьте, нет ли конкурентов по тем же ключам с более низкой ценой товара.'});
+  if(chyps.length===0) chyps.push({ico:'✅',title:'Карточка работает нормально',
+    body:'Воронка не показывает явных проблем с карточкой. Продолжайте мониторить показатели.',
+    where:'<span>Для роста:</span> A/B тест фото, добавьте видео, стимулируйте отзывы через СМС-рассылку WB.'});
+  document.getElementById('cd-hyps').innerHTML=chyps.map(h=>`
+    <div class="hyp">
+      <div class="hyp-top"><span class="hyp-ico">${h.ico}</span><span class="hyp-ttl">${h.title}</span></div>
+      <div class="hyp-body">${h.body}</div>
+      <div class="hyp-where">${h.where}</div>
+    </div>`).join('');
+}
+
+function closeCamp(){
+  document.getElementById('camp-pg').style.display='none';
+  document.querySelectorAll('.tab').forEach(t=>t.style.display='');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.contains('on')?t.style.display='block':t.style.display='none');
+  // Ensure t2 is active
+  document.querySelectorAll('.tnav').forEach((b,i)=>{if(['t1','t2'][i]==='t2')b.classList.add('on');else b.classList.remove('on');});
+  document.querySelectorAll('.tab').forEach(t=>{ t.style.display=''; t.classList.toggle('on',t.id==='t2'); });
+  buildCampList();
+}
+</script>
+
+<!-- ═══════════ TAB 3: KEYWORDS ═══════════ -->
+<div id="t3" class="tab">
+<div style="padding:20px 20px 60px;max-width:1160px;margin:0 auto">
+  <div style="padding:18px 0 20px">
+    <h2 style="font-size:18px;font-weight:700;letter-spacing:-.02em">Анализ ключевых кластеров</h2>
+    <p style="font-size:13px;color:var(--text2);margin-top:4px">Загрузите выгрузку кластеров из XWAY — получите рекомендации по каждому ключу</p>
+  </div>
+
+  <div id="kw-upload" style="max-width:560px;margin:0 auto 28px">
+    <div class="uzone" id="dz3">
+      <input type="file" id="fi3" accept=".xlsx,.xls,.csv"/>
+      <div class="uzone-icon">🔑</div>
+      <div class="uzone-title">XWAY_выгрузка_кластеров_*.xlsx</div>
+      <div class="uzone-sub">Выгрузка кластеров по конкретной кампании</div>
+    </div>
+  </div>
+
+  <div id="kw-dash" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-size:16px;font-weight:700;letter-spacing:-.02em" id="kw-title">Кластеры кампании</div>
+        <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px" id="kw-sub"></div>
+      </div>
+      <button class="btn" onclick="resetKw()">↩ Загрузить другой файл</button>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-strip" id="kw-kpis"></div>
+
+    <!-- Charts -->
+    <div class="charts-grid" style="margin-bottom:14px">
+      <div class="chart-card">
+        <div class="cc-title" style="margin-bottom:4px">CTR по кластерам</div>
+        <div class="cc-sub" style="margin-bottom:10px">Цель >3% · красный = менять или отключать</div>
+        <div class="chart-wrap" style="height:260px"><canvas id="kw_c1"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="cc-title" style="margin-bottom:4px">Расход по кластерам</div>
+        <div class="cc-sub" style="margin-bottom:10px">Где уходит бюджет</div>
+        <div class="chart-wrap" style="height:260px"><canvas id="kw_c2"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card" style="margin-bottom:14px">
+      <div class="cc-title" style="margin-bottom:4px">Эффективность кластеров: CTR vs Расход</div>
+      <div class="cc-sub" style="margin-bottom:10px">Зелёный = хороший CTR · Красный = плохой CTR · Размер = расход</div>
+      <div class="chart-wrap" style="height:240px"><canvas id="kw_c3"></canvas></div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="section">
+      <div class="sec-head"><span class="sec-dot"></span><span class="sec-title">Рекомендации по кластерам</span><span class="sec-count" id="kw-rec-cnt"></span></div>
+      <div class="rec-grid" id="kw-recs"></div>
+    </div>
+
+    <!-- Table -->
+    <div class="section">
+      <div class="sec-head"><span class="sec-dot" style="background:var(--text3)"></span><span class="sec-title">Все кластеры</span><span class="sec-count" id="kw-tbl-cnt"></span></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortKw(0)">Кластер ↕</th>
+            <th onclick="sortKw(1)">Запросов/нед ↕</th>
+            <th onclick="sortKw(2)">Показы ↕</th>
+            <th onclick="sortKw(3)">Клики ↕</th>
+            <th onclick="sortKw(4)">CTR % ↕</th>
+            <th onclick="sortKw(5)">Расход ↕</th>
+            <th onclick="sortKw(6)">CPC ↕</th>
+            <th onclick="sortKw(7)">Корзины ↕</th>
+            <th onclick="sortKw(8)">Заказы ↕</th>
+            <th onclick="sortKw(9)">Ставка ↕</th>
+            <th>Вердикт</th>
+          </tr></thead>
+          <tbody id="kw-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// ── Keywords Tab ───────────────────────────────────────
+const dz3=document.getElementById('dz3'),fi3=document.getElementById('fi3');
+dz3.addEventListener('dragover',e=>{e.preventDefault();dz3.classList.add('drag')});
+dz3.addEventListener('dragleave',()=>dz3.classList.remove('drag'));
+dz3.addEventListener('drop',e=>{e.preventDefault();dz3.classList.remove('drag');if(e.dataTransfer.files[0])loadKw(e.dataTransfer.files[0])});
+fi3.addEventListener('change',e=>{if(e.target.files[0])loadKw(e.target.files[0])});
+
+let kwRows=[], kwSorted=[], kwSortCol=-1, kwSortDir=1;
+let kwCharts=[];
+
+function resetKw(){
+  kwCharts.forEach(c=>c.destroy());kwCharts=[];
+  document.getElementById('kw-upload').style.display='';
+  document.getElementById('kw-dash').style.display='none';
+  fi3.value='';
+}
+
+function loadKw(file){
+  const r=new FileReader();
+  r.onload=e=>{
+    const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+    const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
+    // Find header row (row with 'Показы')
+    let hdrIdx=raw.findIndex(row=>row&&row.some(c=>c&&c.toString().includes('Показы')));
+    if(hdrIdx<0) hdrIdx=1;
+    const headers=raw[hdrIdx];
+    const dataRows=raw.slice(hdrIdx+1).filter(r=>r&&r[0]&&r[0].toString().trim()!=='');
+    kwRows=dataRows.map(row=>{
+      const obj={};
+      headers.forEach((h,i)=>{if(h) obj[h.toString().trim()]=row[i]});
+      return obj;
+    }).filter(r=>r['Кластер']||r['кластер']||Object.values(r)[0]);
+    // Normalize
+    kwRows=kwRows.map(r=>{
+      const cluster=r['Кластер']||Object.values(r)[0]||'';
+      return {
+        cluster: cluster.toString().trim(),
+        freq: nk(r['Запросов в неделю']||r['Запросов']),
+        impr: nk(r['Показы']),
+        clicks: nk(r['Клики']),
+        baskets: nk(r['Корзины']),
+        orders: nk(r['Заказы, шт.']||r['Заказы']),
+        ctr: nk(r['CTR, %'])*100||0,
+        cpc: nk(r['CPC, руб.']),
+        cpo: nk(r['CPO, руб.']),
+        spend: nk(r['Расход']),
+        stavka: nk(r['Ставка CPM']||r['Ставка']),
+        click2bask: nk(r['Клик → Корзина, %'])*100||0,
+        bask2ord: nk(r['Корзина → Заказ, %'])*100||0,
+      };
+    }).filter(r=>r.cluster&&r.cluster.length>1);
+    kwSorted=[...kwRows].sort((a,b)=>b.spend-a.spend);
+    renderKw(file.name);
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function nk(v){return typeof v==='number'?v:(parseFloat(v)||0);}
+
+function renderKw(fname){
+  document.getElementById('kw-upload').style.display='none';
+  document.getElementById('kw-dash').style.display='block';
+  document.getElementById('kw-title').textContent='Кластеры: '+fname.replace('.xlsx','').replace('XWAY_','');
+  document.getElementById('kw-sub').textContent=kwRows.length+' кластеров · '+fname;
+
+  const totImpr=kwRows.reduce((s,r)=>s+r.impr,0);
+  const totClicks=kwRows.reduce((s,r)=>s+r.clicks,0);
+  const totSpend=kwRows.reduce((s,r)=>s+r.spend,0);
+  const totBaskets=kwRows.reduce((s,r)=>s+r.baskets,0);
+  const totOrders=kwRows.reduce((s,r)=>s+r.orders,0);
+  const avgCtr=totImpr>0?totClicks/totImpr*100:0;
+  const goodKw=kwRows.filter(r=>r.ctr>=3).length;
+  const badKw=kwRows.filter(r=>r.ctr>0&&r.ctr<2&&r.spend>10).length;
+  const zeroKw=kwRows.filter(r=>r.clicks===0&&r.impr>50).length;
+
+  document.getElementById('kw-kpis').innerHTML=`
+    <div class="kpi a"><div class="kpi-l">КЛАСТЕРОВ</div><div class="kpi-v accent">${kwRows.length}</div><div class="kpi-s">всего</div></div>
+    <div class="kpi ${avgCtr>=3?'g':'r'}"><div class="kpi-l">СРЕДНИЙ CTR</div><div class="kpi-v ${avgCtr>=3?'green':'red'}">${fmtk(avgCtr,2)}%</div><span class="kpi-target ${avgCtr>=3?'ok':'bad'}">цель >3%</span></div>
+    <div class="kpi"><div class="kpi-l">РАСХОД</div><div class="kpi-v">${fmtk(totSpend)} ₽</div><div class="kpi-s">${fmtk(totClicks)} кликов</div></div>
+    <div class="kpi g"><div class="kpi-l">✓ CTR ≥3%</div><div class="kpi-v green">${goodKw}</div><div class="kpi-s">масштабировать</div></div>
+    <div class="kpi r"><div class="kpi-l">✗ CTR <2%</div><div class="kpi-v red">${badKw}</div><div class="kpi-s">отключить/сменить</div></div>
+    <div class="kpi w"><div class="kpi-l">0 КЛИКОВ</div><div class="kpi-v amber">${zeroKw}</div><div class="kpi-s">нет трафика</div></div>
+  `;
+
+  kwCharts.forEach(c=>c.destroy());kwCharts=[];
+  buildKwCharts();
+  buildKwRecs();
+  buildKwTable();
+}
+
+function fmtk(v,d=0){return v==null||isNaN(v)?'—':Number(v).toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});}
+
+function buildKwCharts(){
+  const top15=[...kwRows].sort((a,b)=>b.spend-a.spend).slice(0,15);
+  const labels=top15.map(r=>r.cluster.substring(0,22));
+  const ctrs=top15.map(r=>+r.ctr.toFixed(2));
+  const spends=top15.map(r=>+r.spend.toFixed(0));
+  const gc='rgba(255,255,255,.05)',tc='#5a5768',tx2='#9895a8';
+
+  kwCharts.push(new Chart(document.getElementById('kw_c1'),{
+    type:'bar',
+    data:{labels,datasets:[{data:ctrs,backgroundColor:ctrs.map(v=>v===0?'rgba(90,87,104,.3)':v>=3?'rgba(62,207,142,.6)':v>=2?'rgba(245,166,35,.6)':'rgba(241,107,107,.65)'),borderRadius:4,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`CTR: ${ctx.raw}%`}}},scales:{x:{ticks:{color:tc,font:{size:10},callback:v=>v+'%'},grid:{color:gc},min:0},y:{ticks:{color:tx2,font:{size:10}},grid:{display:false}}}}
+  }));
+
+  kwCharts.push(new Chart(document.getElementById('kw_c2'),{
+    type:'bar',
+    data:{labels,datasets:[{data:spends,backgroundColor:'rgba(124,106,245,.55)',borderRadius:4,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:tc,font:{size:10},callback:v=>v+'₽'},grid:{color:gc},min:0},y:{ticks:{color:tx2,font:{size:10}},grid:{display:false}}}}
+  }));
+
+  // Bubble: CTR vs spend
+  const bubbleData=kwRows.filter(r=>r.impr>20).map(r=>({
+    x:+r.ctr.toFixed(2),y:+r.spend.toFixed(0),
+    r:Math.max(4,Math.round(r.impr/Math.max(...kwRows.map(k=>k.impr))*28)),
+    name:r.cluster.substring(0,20),ctr:r.ctr,spend:r.spend,freq:r.freq
+  }));
+  kwCharts.push(new Chart(document.getElementById('kw_c3'),{
+    type:'bubble',
+    data:{datasets:[{data:bubbleData,
+      backgroundColor:bubbleData.map(d=>d.ctr>=3?'rgba(62,207,142,.5)':d.ctr>=2?'rgba(245,166,35,.5)':'rgba(241,107,107,.5)'),
+      borderColor:bubbleData.map(d=>d.ctr>=3?'rgba(62,207,142,.9)':d.ctr>=2?'rgba(245,166,35,.9)':'rgba(241,107,107,.9)'),
+      borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>[ctx.raw.name,`CTR: ${ctx.raw.ctr.toFixed(2)}%`,`Расход: ${fmtk(ctx.raw.spend)} ₽`,`Частота: ${fmtk(ctx.raw.freq)}/нед`]}}},
+    scales:{
+      x:{title:{display:true,text:'CTR %',color:tc,font:{size:10}},ticks:{color:tc,font:{size:10},callback:v=>v+'%'},grid:{color:gc},min:0},
+      y:{title:{display:true,text:'Расход ₽',color:tc,font:{size:10}},ticks:{color:tc,font:{size:10}},grid:{color:gc}}
+    }}
+  }));
+}
+
+function buildKwRecs(){
+  const recs=[];
+
+  // Отключить: низкий CTR + расход
+  kwRows.filter(r=>r.ctr>0&&r.ctr<2&&r.spend>15&&r.orders===0).forEach(r=>{
+    recs.push({type:'stop',ico:'🛑',title:'Отключить кластер',cluster:r.cluster,
+      body:`CTR <strong>${fmtk(r.ctr,2)}%</strong> — вдвое ниже цели. Расход <strong>${fmtk(r.spend)} ₽</strong>, заказов 0. Кластер не окупается, тянет бюджет.`,
+      actions:['⏸ Отключить кластер','Заменить на более точный запрос']});
+  });
+
+  // Отключить: 0 кликов при большом показе
+  kwRows.filter(r=>r.clicks===0&&r.impr>100).forEach(r=>{
+    recs.push({type:'stop',ico:'👻',title:'Показы без кликов',cluster:r.cluster,
+      body:`<strong>${fmtk(r.impr)}</strong> показов, 0 кликов. Запрос нерелевантен товару — пользователи видят карточку, но она не соответствует их ожиданиям.`,
+      actions:['Отключить кластер','Проверить релевантность фото','Добавить в минус-фразы']});
+  });
+
+  // Масштабировать: CTR ≥3 + есть заказы
+  kwRows.filter(r=>r.ctr>=3&&r.orders>0).forEach(r=>{
+    recs.push({type:'scale',ico:'🚀',title:'Масштабировать кластер',cluster:r.cluster,
+      body:`CTR <strong>${fmtk(r.ctr,2)}%</strong> ✓, заказы <strong>${r.orders}</strong> шт. Высокочастотный и конверсионный запрос — повысить ставку и выделить больше бюджета.`,
+      actions:[`↑ Ставку до ${fmtk(r.stavka*1.2)} ₽`,`↑ Бюджет на кластер`]});
+  });
+
+  // Масштабировать: CTR ≥3 без заказов но высокая частота
+  kwRows.filter(r=>r.ctr>=3&&r.orders===0&&r.freq>200&&r.clicks>5).forEach(r=>{
+    recs.push({type:'scale',ico:'📈',title:'Перспективный кластер',cluster:r.cluster,
+      body:`CTR <strong>${fmtk(r.ctr,2)}%</strong> ✓, частота <strong>${fmtk(r.freq)}/нед</strong> — высокий спрос. Заказов пока нет, но трафик целевой. Увеличить показы.`,
+      actions:['Повысить ставку','Проверить карточку на конверсию']});
+  });
+
+  // Оптимизировать: CTR 2-3 + расход
+  kwRows.filter(r=>r.ctr>=2&&r.ctr<3&&r.spend>20).forEach(r=>{
+    recs.push({type:'fix',ico:'⚙️',title:'Улучшить CTR кластера',cluster:r.cluster,
+      body:`CTR <strong>${fmtk(r.ctr,2)}%</strong> — чуть ниже цели 3%. Частота <strong>${fmtk(r.freq)}/нед</strong>. Попробуйте поднять ставку — займёте более высокую позицию → CTR вырастет.`,
+      actions:[`↑ Ставку +10%`,`Проверить позицию в выдаче`,'A/B фото']});
+  });
+
+  // Нецелевой: клики есть, корзин нет
+  kwRows.filter(r=>r.clicks>10&&r.baskets===0&&r.spend>20).forEach(r=>{
+    recs.push({type:'fix',ico:'🎯',title:'Нецелевой трафик',cluster:r.cluster,
+      body:`<strong>${fmtk(r.clicks)}</strong> кликов, 0 корзин. Запрос приводит нецелевую аудиторию — люди ищут другое. Проверьте соответствие товара запросу.`,
+      actions:['Добавить в минус-фразы','Уточнить запрос','Снизить ставку -30%']});
+  });
+
+  // Высокочастотный без трафика
+  kwRows.filter(r=>r.freq>500&&r.impr<50&&r.ctr===0).forEach(r=>{
+    recs.push({type:'info',ico:'💡',title:'Высокочастотный — поднять ставку',cluster:r.cluster,
+      body:`Запрос ищут <strong>${fmtk(r.freq)}/нед</strong>, но показов почти нет (${fmtk(r.impr)}). Низкая ставка — карточка не попадает в выдачу.`,
+      actions:[`↑ Ставку до ${r.stavka?fmtk(r.stavka*1.5):600} ₽`,'Проверить позицию']});
+  });
+
+  const sorted=[...recs].sort((a,b)=>{const o={stop:0,fix:1,scale:2,info:3};return o[a.type]-o[b.type];});
+  document.getElementById('kw-recs').innerHTML=sorted.slice(0,16).map(rec=>`
+    <div class="rec ${rec.type}">
+      <div class="rec-head"><span class="rec-ico">${rec.ico}</span><span class="rec-ttl">${rec.title}</span></div>
+      <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:7px;font-style:italic">"${rec.cluster.substring(0,35)}"</div>
+      <div class="rec-body">${rec.body}</div>
+      <div class="rec-actions">${rec.actions.map(a=>`<span class="rtag">${a}</span>`).join('')}</div>
+    </div>`).join('');
+  document.getElementById('kw-rec-cnt').textContent=sorted.length+' рекомендаций';
+}
+
+function buildKwTable(){
+  document.getElementById('kw-tbl-cnt').textContent=kwSorted.length+' кластеров';
+  document.getElementById('kw-tbody').innerHTML=kwSorted.map((r,i)=>{
+    let pc,pt;
+    if(r.clicks===0&&r.impr>100){pc='pr';pt='👻 Нет кликов';}
+    else if(r.ctr>=3&&r.orders>0){pc='pg';pt='🚀 Отлично';}
+    else if(r.ctr>=3){pc='pg';pt='✓ CTR ок';}
+    else if(r.ctr>=2){pc='pa';pt='~ Норма';}
+    else if(r.ctr>0&&r.ctr<2&&r.spend>15){pc='pr';pt='✗ Слабый';}
+    else if(r.baskets===0&&r.clicks>10){pc='pa';pt='⚠ Нецелевой';}
+    else{pc='pb';pt='? Мало данных';}
+    return `<tr class="crow">
+      <td class="nm" title="${r.cluster}">${r.cluster.substring(0,28)}</td>
+      <td class="mo">${r.freq>0?fmtk(r.freq):'—'}</td>
+      <td class="mo">${fmtk(r.impr)}</td>
+      <td class="mo">${fmtk(r.clicks)}</td>
+      <td class="mo" style="color:${r.ctr===0?'var(--text3)':r.ctr>=3?'var(--green)':r.ctr>=2?'var(--amber)':'var(--red)'}">${r.ctr>0?fmtk(r.ctr,2)+'%':'—'}</td>
+      <td class="mo">${r.spend>0?fmtk(r.spend)+' ₽':'—'}</td>
+      <td class="mo">${r.cpc>0?fmtk(r.cpc,1)+' ₽':'—'}</td>
+      <td class="mo">${r.baskets>0?r.baskets:'—'}</td>
+      <td class="mo" style="color:var(--text)">${r.orders>0?r.orders:'—'}</td>
+      <td class="mo">${r.stavka>0?fmtk(r.stavka)+' ₽':'—'}</td>
+      <td><span class="pill ${pc}">${pt}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function sortKw(col){
+  if(kwSortCol===col) kwSortDir*=-1; else{kwSortCol=col;kwSortDir=1;}
+  const keys=['cluster','freq','impr','clicks','ctr','spend','cpc','baskets','orders','stavka'];
+  kwSorted.sort((a,b)=>{
+    const av=a[keys[col]];const bv=b[keys[col]];
+    if(typeof av==='string') return av.localeCompare(bv)*kwSortDir;
+    return ((av||0)-(bv||0))*kwSortDir;
+  });
+  buildKwTable();
+}
+</script>
+
+</body>
+</html>
